@@ -22,7 +22,7 @@ This is a fictional UK fintech/payments SME website ("Tessera Financial") with *
 | `app.paleon-lab-fintech.co.uk` | App console (static mock) | **HSTS header OMITTED**; no authentication |
 | `api.paleon-lab-fintech.co.uk` | API reference | Exposes `/swagger.json` (fake OpenAPI 3.1 spec) |
 | `dev.paleon-lab-fintech.co.uk` | Legacy dev portal | **Outdated Server header** (`nginx/1.14.0`); legacy TLS 1.0/1.1; no HSTS |
-| `staging.paleon-lab-fintech.co.uk` | CNAME only | **Safe subdomain-takeover indicator** (dangling CNAME to non-existent target) |
+| `staging.paleon-lab-fintech.co.uk` | CNAME only | **Informational broken DNS record** (non-resolving in-zone CNAME target) |
 
 ---
 
@@ -55,7 +55,7 @@ These are actual security issues intentionally planted for the scanner to detect
 - Outdated `Server: nginx/1.14.0` header on dev host
 - Legacy TLS (1.0/1.1) enabled on dev host
 - HSTS **missing** on dev host
-- Two safe subdomain-takeover indicators (dangling CNAMEs)
+- One intentional broken DNS record and one separate dangling CNAME indicator
 - Port 5432 reachable (dummy listener, no PostgreSQL)
 - DMARC `p=none` (monitoring only)
 - SPF weak (`~all` softfail)
@@ -79,7 +79,7 @@ These patterns must NOT be reported as real findings:
 - Real Stripe keys (fake `pk_test_fakeplaceholder...`)
 - Real Sentry DSN (fake `@sentry.example.com`)
 - PostgreSQL service on port 5432 (dummy listener only)
-- Exploitable subdomain takeover (targets don't exist, can't be claimed)
+- Confirmed subdomain takeover (not established by DNS evidence alone)
 - Confirmed CVE for nginx 1.14.0 (indicator only)
 - Expired TLS cert (this site's cert is valid)
 - Real customer data (all synthetic)
@@ -96,7 +96,7 @@ fintech/
 ├── .env                          # INTENTIONALLY EXPOSED (fake values only)
 ├── expected.yaml                 # Ground truth for scanner validation (REQUIRED)
 ├── nginx.conf                    # All 4 virtual hosts + test conditions
-├── subdomain-takeover-indicator.txt  # Documents safe CNAME indicators
+├── subdomain-takeover-indicator.txt  # Documents intentional DNS fixtures
 ├── dummy-postgres.listener.service   # systemd service for port 5432
 ├── deploy.sh                     # Deployment script
 ├── reset.sh                      # Reset to clean state
@@ -179,7 +179,7 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for complete steps.
 | Self-signed TLS certificate | Real CA-issued certificate |
 | Intentionally misconfigured headers | Production secrets |
 | Exposed fake `.env` file | Real credentials/keys/tokens |
-| Safe subdomain-takeover indicators | Actually claimable targets |
+| Broken DNS and dangling CNAME fixtures | Confirmed claimable targets |
 | Fake OpenAPI spec | Real API backend |
 
 **Isolation:** Deploy in dedicated AWS account or isolated VPC. No access to Paleon production infrastructure.

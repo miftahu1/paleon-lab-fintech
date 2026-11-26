@@ -77,8 +77,8 @@ app.paleon-lab-fintech.co.uk  IN A    [ELASTIC_IP]
 api.paleon-lab-fintech.co.uk  IN A    [ELASTIC_IP]
 dev.paleon-lab-fintech.co.uk  IN A    [ELASTIC_IP]
 
-# Subdomain-takeover indicators (CNAME → non-existent targets)
-staging.paleon-lab-fintech.co.uk  IN CNAME  staging.paleon-lab-fintech.co.uk.s3-website-eu-west-1.amazonaws.com.
+# Broken DNS fixture and separate dangling CNAME indicator
+staging.paleon-lab-fintech.co.uk  IN CNAME  paleon-staging-unclaimed-20261013.paleon-lab-fintech.co.uk.
 dev-old.paleon-lab-fintech.co.uk  IN CNAME  paleon-lab-old-env.herokudns.com.
 
 # SPF (weak - intentional)
@@ -88,7 +88,7 @@ paleon-lab-fintech.co.uk      IN TXT  "v=spf1 include:_spf.google.com ~all"
 _dmarc.paleon-lab-fintech.co.uk  IN TXT  "v=DMARC1; p=none; rua=mailto:dmarc@paleon-lab-fintech.co.uk"
 ```
 
-**Important:** Do NOT enable DNSSEC (intentional omission for testing). The safe takeover indicator is a lab-only DNS indicator and must never be described as a confirmed takeover.
+**Important:** Do NOT enable DNSSEC (intentional omission for testing). The staging CNAME is an intentional broken DNS fixture. Do not classify it as a takeover. The separate dev-old indicator must not be described as a confirmed takeover without independent evidence.
 
 ### Wait for Propagation
 

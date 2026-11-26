@@ -14,7 +14,7 @@ Unlike Site 4 (Northbridge), Site 1 does **not** use an expired TLS certificate 
 - Application-level findings (headers, exposed files, API specs)
 - Legacy component indicators (outdated Server header, legacy TLS)
 - Network-level findings (port 5432 dummy listener)
-- DNS findings (DMARC, SPF, DNSSEC, subdomain-takeover indicators)
+- DNS findings (DMARC, SPF, DNSSEC, broken DNS and dangling CNAME indicators)
 
 ---
 
@@ -27,7 +27,7 @@ These findings are achievable via DNS configuration only:
 ✅ **DMARC p=none** — DNS TXT record  
 ✅ **Weak SPF (~all)** — DNS TXT record  
 ✅ **DNSSEC disabled** — DNS configuration (absence of DS records)  
-✅ **Subdomain-takeover indicators** — CNAME records to non-existent targets
+✅ **DNS fixtures** — broken DNS record and separate dangling CNAME indicator
 
 ### What DOES Require HTTP/HTTPS Infrastructure
 
@@ -267,8 +267,8 @@ app.paleon-lab-fintech.co.uk      IN A    [ELASTIC_IP]
 api.paleon-lab-fintech.co.uk      IN A    [ELASTIC_IP]
 dev.paleon-lab-fintech.co.uk      IN A    [ELASTIC_IP]
 
-# Subdomain-takeover indicators (CNAME to non-existent targets)
-staging.paleon-lab-fintech.co.uk  IN CNAME  staging.paleon-lab-fintech.co.uk.s3-website-eu-west-1.amazonaws.com.
+# Broken DNS fixture and separate dangling CNAME indicator
+staging.paleon-lab-fintech.co.uk  IN CNAME  paleon-staging-unclaimed-20261013.paleon-lab-fintech.co.uk.
 dev-old.paleon-lab-fintech.co.uk  IN CNAME  paleon-lab-old-env.herokudns.com.
 
 # SPF (weak - intentional)
@@ -280,13 +280,12 @@ _dmarc.paleon-lab-fintech.co.uk   IN TXT  "v=DMARC1; p=none; rua=mailto:dmarc@pa
 # DNSSEC: DO NOT ENABLE (intentional)
 ```
 
-### Safety of Subdomain Indicators
+### DNS Fixture Classification
 
-Both CNAME targets are **synthetically constructed** and **cannot be claimed**:
+1. `paleon-staging-unclaimed-20261013.paleon-lab-fintech.co.uk` — A deliberately nonexistent hostname within the controlled Paleon lab DNS zone. Both authoritative nameservers confirmed the replacement CNAME and NXDOMAIN on 2026-11-26. Classify staging as an informational broken DNS record, not a takeover indicator.
 
-1. `staging.paleon-lab-fintech.co.uk.s3-website-eu-west-1.amazonaws.com` — S3 website endpoints follow pattern `<bucket>.s3-website-<region>.amazonaws.com`. The embedded `paleon-lab-fintech.co.uk` makes this an invalid bucket name.
+2. `paleon-lab-old-env.herokudns.com` — A separate dangling CNAME fixture. External claimability must not be inferred from NXDOMAIN or the hostname prefix alone. Its classification and safety assumptions remain under independent review.
 
-2. `paleon-lab-old-env.herokudns.com` — Heroku DNS targets are `<app-name>.herokudns.com`. This app name doesn't exist and the `paleon-lab-` prefix reserves the namespace.
 
 ---
 
@@ -335,7 +334,7 @@ Both CNAME targets are **synthetically constructed** and **cannot be claimed**:
 
 ### DNS
 - [ ] A records for all 5 hosts
-- [ ] CNAME records for staging & dev-old (takeover indicators)
+- [ ] CNAME records for staging (broken DNS) and dev-old (dangling indicator)
 - [ ] SPF TXT record (weak ~all)
 - [ ] DMARC TXT record (p=none)
 - [ ] DNSSEC disabled confirmed
@@ -390,7 +389,7 @@ One-time: Domain registration ~£10-15/year
 - Legacy TLS protocols on dev host
 - Exposed fake .env file
 - Exposed fake OpenAPI spec
-- Safe subdomain-takeover indicators
+- Intentional broken DNS and dangling CNAME fixtures
 
 ### Does NOT Contain
 - Real customer data or PII
@@ -421,7 +420,7 @@ One-time: Domain registration ~£10-15/year
 | Outdated Server | dev host only | main + old subdomain |
 | Exposed file | /.env (fake) | /backup.bak (fake) |
 | API spec | /swagger.json (fake) | N/A |
-| Subdomain takeover | 2 safe CNAMEs | old.paleon-lab-sme.co.uk (real old site) |
+| DNS fixtures | Broken DNS and dangling CNAME | old.paleon-lab-sme.co.uk (real old site) |
 | DMARC | p=none | p=none |
 | SPF | weak (~all) | weak (~all) |
 | DNSSEC | disabled | disabled |

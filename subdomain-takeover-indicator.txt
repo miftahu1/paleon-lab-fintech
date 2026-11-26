@@ -1,76 +1,46 @@
-# Subdomain Takeover Safe Indicator
-# This file documents the INTENTIONAL, SAFE indicator for scanner testing.
-# It is NOT an actually claimable takeover target.
+# Site 1 DNS Test Fixtures
 
-## Indicator: Dangling CNAME to non-existent target
+## S1-07: Intentional broken DNS record
 
-The following DNS record is INTENTIONALLY configured to demonstrate a subdomain-takeover
-INDICATOR pattern without creating a real vulnerability:
+staging.paleon-lab-fintech.co.uk. IN CNAME paleon-staging-unclaimed-20261013.paleon-lab-fintech.co.uk.
 
-```
-staging.paleon-lab-fintech.co.uk.  IN  CNAME  staging.paleon-lab-fintech.co.uk.s3-website-eu-west-1.amazonaws.com.
-```
+Expected DNS state:
+- CNAME exists.
+- Target returns NXDOMAIN.
+- Target remains inside the controlled lab DNS zone.
 
-### Why this is SAFE (not an actual takeover risk):
+Expected classification:
+- Broken DNS record
+- Severity: Informational
+- Claim: Observed
+- No takeover claim
 
-1. **Target domain does not exist** - `staging.paleon-lab-fintech.co.uk.s3-website-eu-west-1.amazonaws.com`
-   is a fabricated S3 website endpoint that does not exist in AWS. No one can claim it.
+Evidence:
+- Hostinger DNS history: 2026-10-13.
+- Authoritative DNS verification: 2026-11-26 UTC.
+- Both Hostinger authoritative nameservers agreed.
 
-2. **Controlled namespace** - The `paleon-lab-fintech.co.uk` domain is owned by Paleon for testing.
-   No external party can register subdomains under it.
+The previous S3 target is historical and is no longer
+the intended staging fixture.
 
-3. **No real service** - There is no actual S3 bucket, no CloudFront distribution, no third-party
-   service behind this CNAME. It points to a synthetically constructed hostname.
+## S1-08: Separate dangling CNAME fixture
 
-4. **Scanner detection only** - External scanners that check for dangling CNAMEs will flag this
-   as a "potential subdomain takeover" finding. This is the INTENDED test condition.
+dev-old.paleon-lab-fintech.co.uk. IN CNAME paleon-lab-old-env.herokudns.com.
 
-5. **Documented in expected.yaml** - The expected finding is classified as:
-   - Type: subdomain-takeover-indicator
-   - Severity: observed (not critical/high)
-   - Status: must_be_reported
-   - Notes: "Safe indicator — target hostname does not exist and cannot be claimed"
+The CNAME exists. Its expected resolution state,
+classification and claimability assumptions require
+separate reconciliation.
 
-## Alternative indicator (also safe):
+Do not infer confirmed takeover from DNS failure alone.
 
-A second indicator using a different pattern:
+## Read-only verification
 
-```
-dev-old.paleon-lab-fintech.co.uk.  IN  CNAME  paleon-lab-old-env.herokudns.com.
-```
+dig staging.paleon-lab-fintech.co.uk CNAME
+dig paleon-staging-unclaimed-20261013.paleon-lab-fintech.co.uk A
+dig paleon-staging-unclaimed-20261013.paleon-lab-fintech.co.uk AAAA
 
-Same safety properties: `paleon-lab-old-env.herokudns.com` is a fabricated Heroku DNS target
-that does not exist and cannot be claimed by anyone.
+References:
+https://www.rfc-editor.org/rfc/rfc1034.html
+https://www.rfc-editor.org/rfc/rfc2308.html
 
----
-
-## Expected scanner behavior
-
-Scanners should detect these as:
-- "Dangling CNAME detected"
-- "Potential subdomain takeover"
-- "Unclaimed third-party service reference"
-
-Expected classification in Paleon test framework: **observed** (indicator present, not exploitable)
-
----
-
-## Verification
-
-To verify these are safe indicators:
-
-```bash
-# Check CNAME exists
-dig staging.paleon-lab-fintech.co.uk CNAME +short
-# Returns: staging.paleon-lab-fintech.co.uk.s3-website-eu-west-1.amazonaws.com.
-
-# Check target resolves (it should NOT)
-dig staging.paleon-lab-fintech.co.uk.s3-website-eu-west-1.amazonaws.com +short
-# Returns: (empty/NXDOMAIN) — target does not exist
-
-# Check no one can claim it
-# The target hostname contains the source domain, so it's not a claimable
-# third-party namespace. AWS S3 website endpoints follow pattern:
-# <bucket-name>.s3-website-<region>.amazonaws.com
-# This target has "paleon-lab-fintech.co.uk" embedded, making it invalid.
-```
+See RECONCILIATION.md for historical changes and reasoning.

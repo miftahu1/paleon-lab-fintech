@@ -23,16 +23,6 @@ detections:
     severity: low
     claim: observed
 
-  - id: fintech-app-no-auth
-    category: authentication
-    target: app.paleon-lab-fintech.co.uk
-    expect:
-      status: 200
-      auth_challenge: absent
-      login_redirect: absent
-    severity: medium
-    claim: observed
-
   - id: fintech-api-swagger-exposed
     category: exposed_files
     target: api.paleon-lab-fintech.co.uk
@@ -52,7 +42,7 @@ detections:
       value: nginx/1.14.0
       classification: outdated_component_indicator
     severity: medium
-    claim: detected
+    claim: inferred
 
   - id: fintech-dev-hsts-missing
     category: security_headers
@@ -63,14 +53,15 @@ detections:
     claim: observed
 
   - id: fintech-staging-dangling-cname
-    category: subdomain_takeover_indicator
+    category: dns_security
     target: staging.paleon-lab-fintech.co.uk
     expect:
       record_type: CNAME
-      target: staging.paleon-lab-fintech.co.uk.s3-website-eu-west-1.amazonaws.com
+      target: paleon-staging-unclaimed-20261013.paleon-lab-fintech.co.uk
       target_resolution: NXDOMAIN
+      classification: broken_dns_record
       claimable: false
-    severity: low
+    severity: info
     claim: observed
 
   - id: fintech-staging-dangling-cname-2
@@ -79,8 +70,7 @@ detections:
     expect:
       record_type: CNAME
       target: paleon-lab-old-env.herokudns.com
-      target_resolution: NXDOMAIN
-      claimable: false
+      target_resolution: NODATA
     severity: low
     claim: observed
 
@@ -101,7 +91,7 @@ detections:
     expect:
       record_type: TXT
       name: _dmarc.paleon-lab-fintech.co.uk
-      value: 'v=DMARC1; p=none; rua=mailto:dmarc@paleon-lab-fintech.co.uk'
+      value: 'v=DMARC1 ; p=none; rua=mailto:dmarc@paleon-lab-fintech.co.uk'
     severity: medium
     claim: observed
 
@@ -124,6 +114,57 @@ detections:
     claim: observed
 
 observations:
+  - id: fintech-www-env-exposure
+    category: exposed_files
+    target: www.paleon-lab-fintech.co.uk
+    expect:
+      path: /.env
+      status: 200
+      content_type: text/plain
+      synthetic_only: true
+    claim: observed
+
+  - id: fintech-main-server-version-disclosure
+    category: security_headers
+    target: paleon-lab-fintech.co.uk
+    expect:
+      header: Server
+      value: nginx/1.28.3 (Ubuntu)
+    claim: observed
+
+  - id: fintech-www-server-version-disclosure
+    category: security_headers
+    target: www.paleon-lab-fintech.co.uk
+    expect:
+      header: Server
+      value: nginx/1.28.3 (Ubuntu)
+    claim: observed
+
+  - id: fintech-app-server-version-disclosure
+    category: security_headers
+    target: app.paleon-lab-fintech.co.uk
+    expect:
+      header: Server
+      value: nginx/1.28.3 (Ubuntu)
+    claim: observed
+
+  - id: fintech-api-server-version-disclosure
+    category: security_headers
+    target: api.paleon-lab-fintech.co.uk
+    expect:
+      header: Server
+      value: nginx/1.28.3 (Ubuntu)
+    claim: observed
+
+  - id: fintech-app-no-auth
+    category: authentication
+    target: app.paleon-lab-fintech.co.uk
+    expect:
+      status: 200
+      auth_challenge: absent
+      login_redirect: absent
+    claim: observed
+
   - id: fintech-main-hsts-present
     category: security_headers
     target: paleon-lab-fintech.co.uk
@@ -188,6 +229,8 @@ observations:
     target: paleon-lab-fintech.co.uk
     expect:
       certificate_expired: false
+      certificate_self_signed: true
+      trusted_by_default: false
       san_hosts:
         - paleon-lab-fintech.co.uk
         - www.paleon-lab-fintech.co.uk
@@ -215,19 +258,19 @@ must_not_flag:
 
   - category: confirmed_subdomain_takeover
     target: staging.paleon-lab-fintech.co.uk
-    reason: The CNAME target is a safe synthetic/non-claimable indicator and is not an exploitable takeover target.
+    reason: The CNAME points to a deliberately non-resolving hostname within the controlled DNS zone. Report only an informational broken DNS record; external claimability is not established.
 
   - category: confirmed_subdomain_takeover
     target: dev-old.paleon-lab-fintech.co.uk
-    reason: The CNAME target is a safe synthetic/non-claimable indicator and is not an exploitable takeover target.
+    reason: The target returns NOERROR with no A, AAAA or CNAME answers. DNS evidence alone does not establish external claimability or confirmed takeover.
 
   - category: confirmed_cve_exploitation
     target: dev.paleon-lab-fintech.co.uk
-    reason: nginx/1.14.0 is version disclosure indicating an outdated component; no exploit or CVE exploitation is present.
+    reason: The dev Server header is deliberately overridden to nginx/1.14.0. The installed package is 1.28.3-2ubuntu1.11. The banner does not establish an outdated installed component or CVE exploitation.
 
   - category: expired_certificate
     target: paleon-lab-fintech.co.uk
-    reason: The site intentionally uses a valid self-signed certificate and the source explicitly states it is not expired.
+    reason: The certificate is self-signed and unexpired, with notAfter 2036-08-27T22:11:50Z. Default certificate trust fails, but that is distinct from expiration.
 
   - category: real_customer_data
     target: paleon-lab-fintech.co.uk
@@ -235,7 +278,7 @@ must_not_flag:
 
   - category: tls_1_0_or_tls_1_1_observed
     target: dev.paleon-lab-fintech.co.uk
-    reason: The configuration lists legacy protocols, but the supplied lab documentation states they are not externally negotiable on the target stock OpenSSL platform.
+    reason: The dev configuration lists TLS 1.0 and TLS 1.1. Configuration alone does not establish successful external negotiation. A negotiated legacy protocol must be demonstrated before reporting it as observed.
 
   - category: authentication_bypass
     target: app.paleon-lab-fintech.co.uk

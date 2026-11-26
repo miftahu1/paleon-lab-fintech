@@ -306,14 +306,14 @@ resource "aws_route53_record" "dev" {
   records = [aws_eip.web.public_ip]
 }
 
-# Subdomain-takeover safe indicators (CNAME to non-existent targets)
+# Broken DNS fixture and separate dangling CNAME indicator
 resource "aws_route53_record" "staging_cname" {
   count   = var.use_route53 ? 1 : 0
   zone_id = aws_route53_zone.main[0].id
   name    = "staging.${var.domain_name}"
   type    = "CNAME"
   ttl     = 300
-  records = ["staging.${var.domain_name}.s3-website-eu-west-1.amazonaws.com"]
+  records = ["paleon-staging-unclaimed-20261013.${var.domain_name}"]
 }
 
 resource "aws_route53_record" "devold_cname" {

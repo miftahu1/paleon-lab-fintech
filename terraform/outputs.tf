@@ -37,7 +37,7 @@ output "next_steps" {
   value       = <<-EOT
     1. Configure DNS (if not using Route53):
        A records → ${aws_eip.web.public_ip} for: ${var.domain_name}, www, app, api, dev
-       CNAME staging → staging.${var.domain_name}.s3-website-eu-west-1.amazonaws.com
+       CNAME staging → paleon-staging-unclaimed-20261013.${var.domain_name}
        CNAME dev-old → paleon-lab-old-env.herokudns.com
        TXT SPF → v=spf1 include:_spf.google.com ~all
        TXT DMARC → v=DMARC1; p=none; rua=mailto:dmarc@${var.domain_name}

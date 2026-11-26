@@ -16,7 +16,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PASS=0
 FAIL=0
 
-green() { printf '\033[0;32m[PASS]\033[0m %s\n' "$1"; }
+green() { printf '\033[0;32m[PASS]\033[0m %s\n' "$1"; PASS=$((PASS+1)); }
 red()   { printf '\033[0;31m[FAIL]\033[0m %s\n' "$1"; FAIL=$((FAIL+1)); }
 info()  { printf '\033[0;34m[INFO]\033[0m %s\n' "$1"; }
 
@@ -152,13 +152,13 @@ else
 fi
 
 
-# --- 11. Subdomain takeover safe indicators --------------------------------
-info "Checking subdomain-takeover safe indicators..."
-if grep -q "s3-website-eu-west-1.amazonaws.com" "$SCRIPT_DIR/subdomain-takeover-indicator.txt" && \
-   grep -q "herokudns.com" "$SCRIPT_DIR/subdomain-takeover-indicator.txt"; then
-  green "two safe CNAME indicators documented"
+# --- 11. DNS fixture documentation -----------------------------------------
+info "Checking intentional DNS fixtures..."
+if grep -Fq "paleon-staging-unclaimed-20261013.paleon-lab-fintech.co.uk" "$SCRIPT_DIR/subdomain-takeover-indicator.txt" &&
+   grep -Fq "paleon-lab-old-env.herokudns.com" "$SCRIPT_DIR/subdomain-takeover-indicator.txt"; then
+  green "Current DNS fixtures documented"
 else
-  red "safe CNAME indicators not fully documented"
+  red "DNS fixture documentation incomplete"
 fi
 
 # --- 12. Security group ports in terraform ---------------------------------
@@ -180,15 +180,7 @@ for port in 3306 3389 445 23 25 6379 27017; do
   fi
 done
 
-# --- 14. expected.yaml must_not_flag present --------------------------------
-info "Checking expected.yaml must_not_flag patterns..."
-for pat in "real-aws-credentials" "real-stripe-keys" "postgresql-service" "subdomain-takeover-exploitable" "confirmed-cve-nginx"; do
-  if grep -q "$pat" "$SCRIPT_DIR/expected.yaml"; then
-    green "must_not_flag: $pat"
-  else
-    red "must_not_flag missing: $pat"
-  fi
-done
+# Answer-key guardrails are validated with the normalized schema below.
 
 # --- 15. no stale module package or loader mismatches ----------------------
 info "Checking Headers-More package and module config usage..."
@@ -208,38 +200,66 @@ for pat in "*.key" "terraform.tfstate" ".env.real"; do
   fi
 done
 
-# --- 16. expected.yaml counts verification ------------------------------------
-info "Checking expected.yaml counts match actual entries..."
-if command -v python3 >/dev/null 2>&1; then
-  python3 <<'PYEOF'
-import yaml, sys
-with open('expected.yaml') as f:
-    d = yaml.safe_load(f)
-sd = len(d.get('scanner_detections', []))
-po = len(d.get('positive_observations', []))
-fg = len(d.get('false_positive_guardrails', []))
-total = sd + po + fg
-print(f"  scanner_detections: {sd}")
-print(f"  positive_observations: {po}")
-print(f"  false_positive_guardrails: {fg}")
-print(f"  total: {total}")
-# Verify against validation_summary
-vs = d.get('validation_summary', {})
-if vs.get('scanner_detections') == sd and vs.get('positive_observations') == po and vs.get('false_positive_guardrails') == fg and vs.get('total_test_cases') == total:
-    print("  Validation summary matches actual counts!")
-    sys.exit(0)
-else:
-    print("  MISMATCH: validation_summary does not match actual counts!")
-    print(f"  validation_summary: {vs}")
-    sys.exit(1)
+# --- 17. Normalized expected.yaml validation -------------------------------
+info "Checking normalized expected.yaml structure..."
+
+if python3 - "$SCRIPT_DIR/expected.yaml" <<'PYEOF'
+import sys
+import yaml
+
+with open(sys.argv[1]) as f:
+    data = yaml.safe_load(f)
+
+for section in ("detections", "observations", "must_not_flag", "hosts"):
+    assert isinstance(data.get(section), list), f"Missing or invalid section: {section}"
+    print(f"  {section}: {len(data[section])}")
+
+ids = []
+
+for section in ("detections", "observations"):
+    for entry in data[section]:
+        required = {"id", "category", "target", "expect", "claim"}
+        if section == "detections":
+            required.add("severity")
+        assert required <= entry.keys(), f"Incomplete entry: {entry}"
+        assert isinstance(entry["expect"], dict)
+        ids.append(entry["id"])
+
+assert len(ids) == len(set(ids)), "Duplicate finding IDs"
+
+guardrails = set()
+
+for entry in data["must_not_flag"]:
+    assert {"category", "target", "reason"} <= entry.keys()
+    guardrails.add((entry["category"], entry["target"]))
+
+domain = data["site"]
+
+required_guardrails = {
+    ("real_credentials", domain),
+    ("postgres_service", domain),
+    ("confirmed_subdomain_takeover", "staging." + domain),
+    ("confirmed_subdomain_takeover", "dev-old." + domain),
+    ("confirmed_cve_exploitation", "dev." + domain),
+    ("expired_certificate", domain),
+    ("real_customer_data", domain),
+    ("tls_1_0_or_tls_1_1_observed", "dev." + domain),
+    ("authentication_bypass", "app." + domain),
+}
+
+missing = required_guardrails - guardrails
+assert not missing, f"Missing guardrails: {missing}"
+
+total = sum(len(data[k]) for k in
+            ("detections", "observations", "must_not_flag"))
+
+print(f"  Total test entries: {total}")
+print("  Normalized schema and required guardrails verified.")
 PYEOF
-  if [[ $? -eq 0 ]]; then
-    green "expected.yaml counts verified programmatically"
-  else
-    red "expected.yaml count mismatch"
-  fi
+then
+    green "expected.yaml validation passed"
 else
-  info "python3 not available; skipping expected.yaml count verification"
+    red "expected.yaml validation failed"
 fi
 
 # --- Summary -----------------------------------------------------------------
