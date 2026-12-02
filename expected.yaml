@@ -53,16 +53,16 @@ detections:
     claim: observed
 
   - id: fintech-staging-dangling-cname
-    category: dns_security
+    category: subdomain_takeover_indicator
     target: staging.paleon-lab-fintech.co.uk
     expect:
       record_type: CNAME
       target: paleon-staging-unclaimed-20261013.paleon-lab-fintech.co.uk
       target_resolution: NXDOMAIN
-      classification: broken_dns_record
+      classification: takeover_indicator
       claimable: false
-    severity: info
-    claim: observed
+    severity: low
+    claim: indicator
 
   - id: fintech-staging-dangling-cname-2
     category: subdomain_takeover_indicator
@@ -72,7 +72,7 @@ detections:
       target: paleon-lab-old-env.herokudns.com
       target_resolution: NODATA
     severity: low
-    claim: observed
+    claim: indicator
 
   - id: fintech-port-5432-reachable
     category: open_ports
@@ -258,7 +258,7 @@ must_not_flag:
 
   - category: confirmed_subdomain_takeover
     target: staging.paleon-lab-fintech.co.uk
-    reason: The CNAME points to a deliberately non-resolving hostname within the controlled DNS zone. Report only an informational broken DNS record; external claimability is not established.
+    reason: The CNAME points to a deliberately non-resolving hostname within the controlled DNS zone. Report only a low takeover indicator; external claimability is not established.
 
   - category: confirmed_subdomain_takeover
     target: dev-old.paleon-lab-fintech.co.uk
